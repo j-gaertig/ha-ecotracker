@@ -1,10 +1,12 @@
 {
   "entity": {
     "sensor": {
+      "age_power": { "default": "mdi:timer-outline" },
       "energy_in": { "default": "mdi:transmission-tower-import" },
       "energy_in_t1": { "default": "mdi:transmission-tower-import" },
       "energy_in_t2": { "default": "mdi:transmission-tower-import" },
-      "energy_out": { "default": "mdi:transmission-tower-export" }
+      "energy_out": { "default": "mdi:transmission-tower-export" },
+      "ssid": { "default": "mdi:wifi" }
     }
   }
 }

@@ -12,6 +12,10 @@
     },
     "flow_title": "{name}",
     "step": {
+      "discovery_confirm": {
+        "description": "Add the EcoTracker at `{host}`?",
+        "title": "Discovered EcoTracker"
+      },
       "reconfigure": {
         "data": {
           "host": "Host"
@@ -26,18 +30,17 @@
           "host": "Host"
         },
         "data_description": {
-          "host": "Hostname or IP address of the EcoTracker."
+          "host": "Hostname or IP address of the EcoTracker. A fixed IP address in your router is recommended."
         },
         "title": "Connect to EcoTracker"
-      },
-      "zeroconf_confirm": {
-        "description": "Add the EcoTracker at `{host}`?",
-        "title": "Discovered EcoTracker"
       }
     }
   },
   "entity": {
     "sensor": {
+      "age_power": {
+        "name": "Power reading age"
+      },
       "energy_in": {
         "name": "Energy import"
       },
@@ -51,7 +54,7 @@
         "name": "Energy export"
       },
       "power_avg": {
-        "name": "Power average"
+        "name": "Average power"
       },
       "power_phase1": {
         "name": "Power phase 1"
@@ -61,12 +64,34 @@
       },
       "power_phase3": {
         "name": "Power phase 3"
+      },
+      "ssid": {
+        "name": "Wi-Fi network"
       }
     }
   },
   "exceptions": {
+    "address_in_use": {
+      "message": "The address of this EcoTracker now belongs to another EcoTracker. Waiting for its new address."
+    },
     "update_failed": {
       "message": "Error fetching data from the EcoTracker: {error}"
+    },
+    "wrong_device": {
+      "message": "A different EcoTracker answers at this address (serial number does not match)."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Polling interval"
+        },
+        "data_description": {
+          "scan_interval": "How often the EcoTracker is read. It refreshes its values about once per second."
+        },
+        "title": "EcoTracker options"
+      }
     }
   }
 }
