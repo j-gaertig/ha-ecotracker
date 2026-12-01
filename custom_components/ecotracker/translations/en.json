@@ -7,7 +7,8 @@
       "unique_id_mismatch": "This is a different EcoTracker (serial number does not match)."
     },
     "error": {
-      "cannot_connect": "Failed to connect"
+      "cannot_connect": "Failed to connect",
+      "invalid_host": "Invalid hostname or IP address"
     },
     "flow_title": "{name}",
     "step": {
@@ -30,7 +31,7 @@
         "title": "Connect to EcoTracker"
       },
       "zeroconf_confirm": {
-        "description": "Add the EcoTracker {serial} at `{host}`?",
+        "description": "Add the EcoTracker at `{host}`?",
         "title": "Discovered EcoTracker"
       }
     }

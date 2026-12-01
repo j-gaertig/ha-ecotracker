@@ -91,13 +91,15 @@ class EcoTrackerSensor(CoordinatorEntity[EcoTrackerCoordinator], SensorEntity):
         super().__init__(coordinator)
         self.entity_description = description
         data = coordinator.data
-        serial = str(data["serial"])
-        self._attr_unique_id = f"{serial}_{description.key}"
+        entry = coordinator.config_entry
+        # The serial when the firmware reports one, else the entry stays the identity
+        device_id = entry.unique_id or entry.entry_id
+        self._attr_unique_id = f"{device_id}_{description.key}"
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, serial)},
+            identifiers={(DOMAIN, device_id)},
             manufacturer="everHome",
             model="EcoTracker",
-            serial_number=serial,
+            serial_number=entry.unique_id,
             sw_version=data.get("firmwareVersion") or None,
         )
         # Values the meter does not report (single phase, no feed-in, no tariffs)
