@@ -53,6 +53,9 @@
       "energy_out": {
         "name": "Energy export"
       },
+      "ip_address": {
+        "name": "IP address"
+      },
       "power_avg": {
         "name": "Average power"
       },

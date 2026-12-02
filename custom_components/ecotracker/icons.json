@@ -6,6 +6,7 @@
       "energy_in_t1": { "default": "mdi:transmission-tower-import" },
       "energy_in_t2": { "default": "mdi:transmission-tower-import" },
       "energy_out": { "default": "mdi:transmission-tower-export" },
+      "ip_address": { "default": "mdi:ip-network" },
       "ssid": { "default": "mdi:wifi" }
     }
   }

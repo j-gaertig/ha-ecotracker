@@ -90,6 +90,13 @@ SENSORS: tuple[SensorEntityDescription, ...] = (
     ),
 )
 
+# Not part of the payload, the address the device is polled at
+ADDRESS_SENSOR = SensorEntityDescription(
+    key="ip_address",
+    translation_key="ip_address",
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
 
 def _device_id(entry: EcoTrackerConfigEntry) -> str:
     """Return the serial or MAC when known, else the entry is the identity."""
@@ -132,6 +139,7 @@ async def async_setup_entry(
         if new:
             async_add_entities(EcoTrackerSensor(coordinator, d) for d in new)
 
+    async_add_entities([EcoTrackerAddressSensor(coordinator, ADDRESS_SENSOR)])
     _async_add_new()
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new))
 
@@ -157,6 +165,7 @@ class EcoTrackerSensor(CoordinatorEntity[EcoTrackerCoordinator], SensorEntity):
             model="EcoTracker",
             serial_number=data.get("serial") or None,
             sw_version=data.get("firmwareVersion") or None,
+            configuration_url=f"http://{coordinator.host}/v1/json",
         )
         if mac := entry.data.get(CONF_MAC):
             self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
@@ -179,3 +188,17 @@ class EcoTrackerSensor(CoordinatorEntity[EcoTrackerCoordinator], SensorEntity):
     def native_value(self) -> StateType:
         """Return the current value."""
         return self.coordinator.data.get(self.entity_description.key)
+
+
+class EcoTrackerAddressSensor(EcoTrackerSensor):
+    """The IP address (or host) the device is polled at."""
+
+    @property
+    def available(self) -> bool:
+        """Stay available, the address helps to find an offline device."""
+        return True
+
+    @property
+    def native_value(self) -> StateType:
+        """Return the configured host."""
+        return self.coordinator.host
