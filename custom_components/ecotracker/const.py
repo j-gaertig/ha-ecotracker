@@ -2,7 +2,8 @@
 
 DOMAIN = "ecotracker"
 
-CONF_SCAN_INTERVAL = "scan_interval"
+CONF_ADDRESS_CONFLICT = "address_conflict"
+CONF_SERIAL = "serial"
 DEFAULT_SCAN_INTERVAL = 10
 MIN_SCAN_INTERVAL = 1
 MAX_SCAN_INTERVAL = 300

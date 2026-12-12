@@ -1,0 +1,102 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Dieser EcoTracker ist bereits eingerichtet.",
+      "cannot_connect": "Verbindung zum EcoTracker fehlgeschlagen.",
+      "unique_id_mismatch": "Die Seriennummer gehört zu einem anderen EcoTracker."
+    },
+    "error": {
+      "cannot_connect": "Keine Zählerwerte empfangen. Prüfe die Adresse und aktiviere den lokalen HTTP-Server in der everHome-App.",
+      "invalid_host": "Gib einen gültigen Hostnamen oder eine gültige IP-Adresse ein."
+    },
+    "flow_title": "{name}",
+    "step": {
+      "discovery_confirm": {
+        "description": "Möchtest du den EcoTracker unter `{host}` hinzufügen?",
+        "title": "EcoTracker entdeckt"
+      },
+      "reconfigure": {
+        "data": {
+          "host": "Geräteadresse"
+        },
+        "data_description": {
+          "host": "Gib den neuen Hostnamen oder die neue IP-Adresse dieses EcoTrackers ein, bei Bedarf mit Port."
+        },
+        "title": "EcoTracker neu konfigurieren"
+      },
+      "user": {
+        "data": {
+          "host": "Geräteadresse"
+        },
+        "data_description": {
+          "host": "Gib den Hostnamen oder die IP-Adresse ein, bei Bedarf mit Port. Der lokale HTTP-Server muss in der everHome-App aktiviert sein."
+        },
+        "title": "EcoTracker verbinden"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "age_power": {
+        "name": "Alter des Leistungswerts"
+      },
+      "energy_in": {
+        "name": "Netzbezug"
+      },
+      "energy_in_t1": {
+        "name": "Netzbezug Tarif 1"
+      },
+      "energy_in_t2": {
+        "name": "Netzbezug Tarif 2"
+      },
+      "energy_out": {
+        "name": "Einspeisung"
+      },
+      "ip_address": {
+        "name": "Geräteadresse"
+      },
+      "power_avg": {
+        "name": "Mittlere Leistung (1 min)"
+      },
+      "power_phase1": {
+        "name": "Leistung L1"
+      },
+      "power_phase2": {
+        "name": "Leistung L2"
+      },
+      "power_phase3": {
+        "name": "Leistung L3"
+      },
+      "ssid": {
+        "name": "WLAN-Name"
+      }
+    }
+  },
+  "exceptions": {
+    "address_in_use": {
+      "message": "Ein anderer EcoTracker verwendet diese Adresse. Warte auf die neue Adresse oder konfiguriere das Gerät neu."
+    },
+    "update_failed": {
+      "message": "Die Daten des EcoTrackers konnten nicht abgerufen werden: {error}"
+    },
+    "wrong_device": {
+      "message": "Unter dieser Adresse antwortet ein EcoTracker mit einer anderen Seriennummer."
+    }
+  },
+  "options": {
+    "error": {
+      "whole_seconds": "Gib eine ganze Zahl in Sekunden ein."
+    },
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Abfrageintervall"
+        },
+        "data_description": {
+          "scan_interval": "Zeit zwischen zwei Abfragen, von 1 bis 300 Sekunden. Der Standardwert ist 10 Sekunden."
+        },
+        "title": "EcoTracker-Optionen"
+      }
+    }
+  }
+}

@@ -1,34 +1,30 @@
 """Polling coordinator for the everHome EcoTracker integration."""
 
-from datetime import timedelta
 import logging
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, CONF_MAC
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import CONF_HOST, CONF_MAC, CONF_SCAN_INTERVAL
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import EcoTracker, EcoTrackerError
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import CONF_ADDRESS_CONFLICT, CONF_SERIAL, DEFAULT_SCAN_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 type EcoTrackerConfigEntry = ConfigEntry[EcoTrackerCoordinator]
 
 
-@callback
-def async_claim_host(hass: HomeAssistant, entry_id: str, host: str) -> None:
-    """Record that DHCP saw the device of entry_id at host.
-
-    Another entry still polling that host reads a different meter and must
-    not publish it until DHCP moves it too.
-    """
-    claims: dict[str, str] = hass.data.setdefault(DOMAIN, {})
-    for claimed in [h for h, owner in claims.items() if owner == entry_id]:
-        del claims[claimed]
-    claims[host] = entry_id
+def entry_serial(entry: ConfigEntry) -> str | None:
+    """Keep the original entity IDs when a MAC or host-only entry gains a serial."""
+    if serial := entry.data.get(CONF_SERIAL):
+        return serial
+    if entry.unique_id != entry.data.get(CONF_MAC):
+        return entry.unique_id
+    return None
 
 
 class EcoTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -43,6 +39,7 @@ class EcoTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER,
             config_entry=entry,
             name=DOMAIN,
+            always_update=False,
             update_interval=timedelta(
                 seconds=entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
             ),
@@ -51,8 +48,8 @@ class EcoTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = EcoTracker(async_get_clientsession(hass), self.host)
 
     def _check_host(self) -> None:
-        owner = self.hass.data.get(DOMAIN, {}).get(self.host)
-        if owner not in (None, self.config_entry.entry_id):
+        data = self.config_entry.data
+        if data.get(CONF_ADDRESS_CONFLICT) or data[CONF_HOST] != self.host:
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="address_in_use"
             )
@@ -70,14 +67,14 @@ class EcoTrackerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ) from err
         self._check_host()
         entry = self.config_entry
-        serial = data.get("serial")
-        if (
-            serial
-            and entry.unique_id
-            and entry.unique_id != entry.data.get(CONF_MAC)
-            and serial != entry.unique_id
-        ):
-            raise UpdateFailed(
-                translation_domain=DOMAIN, translation_key="wrong_device"
-            )
+        if serial := data.get(CONF_SERIAL):
+            expected = entry_serial(entry)
+            if expected and serial != expected:
+                raise UpdateFailed(
+                    translation_domain=DOMAIN, translation_key="wrong_device"
+                )
+            if not expected:
+                self.hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, CONF_SERIAL: serial}
+                )
         return data

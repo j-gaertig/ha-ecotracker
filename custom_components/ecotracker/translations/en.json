@@ -3,11 +3,10 @@
     "abort": {
       "already_configured": "Device is already configured",
       "cannot_connect": "Failed to connect",
-      "reconfigure_successful": "Re-configuration was successful",
       "unique_id_mismatch": "This is a different EcoTracker (serial number does not match)."
     },
     "error": {
-      "cannot_connect": "Failed to connect",
+      "cannot_connect": "No meter readings received. Check the address and enable the local HTTP server in the everHome app.",
       "invalid_host": "Invalid hostname or IP address"
     },
     "flow_title": "{name}",
@@ -18,19 +17,19 @@
       },
       "reconfigure": {
         "data": {
-          "host": "Host"
+          "host": "Device address"
         },
         "data_description": {
-          "host": "Hostname or IP address of the EcoTracker."
+          "host": "Enter the new hostname or IP address of this EcoTracker, optionally with a port."
         },
         "title": "Reconfigure EcoTracker"
       },
       "user": {
         "data": {
-          "host": "Host"
+          "host": "Device address"
         },
         "data_description": {
-          "host": "Hostname or IP address of the EcoTracker. A fixed IP address in your router is recommended."
+          "host": "Enter the hostname or IP address, optionally with a port. The local HTTP server must be enabled in the everHome app."
         },
         "title": "Connect to EcoTracker"
       }
@@ -54,10 +53,10 @@
         "name": "Energy export"
       },
       "ip_address": {
-        "name": "IP address"
+        "name": "Device address"
       },
       "power_avg": {
-        "name": "Average power"
+        "name": "Average power (1 min)"
       },
       "power_phase1": {
         "name": "Power phase 1"
@@ -85,13 +84,16 @@
     }
   },
   "options": {
+    "error": {
+      "whole_seconds": "Enter a whole number of seconds."
+    },
     "step": {
       "init": {
         "data": {
           "scan_interval": "Polling interval"
         },
         "data_description": {
-          "scan_interval": "How often the EcoTracker is read. It refreshes its values about once per second."
+          "scan_interval": "Time between readings, from 1 to 300 seconds. The default is 10 seconds."
         },
         "title": "EcoTracker options"
       }

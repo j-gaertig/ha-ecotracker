@@ -7,6 +7,7 @@
       "energy_in_t2": { "default": "mdi:transmission-tower-import" },
       "energy_out": { "default": "mdi:transmission-tower-export" },
       "ip_address": { "default": "mdi:ip-network" },
+      "power_avg": { "default": "mdi:chart-timeline-variant" },
       "ssid": { "default": "mdi:wifi" }
     }
   }

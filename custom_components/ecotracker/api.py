@@ -4,26 +4,21 @@ import math
 from typing import Any
 
 import aiohttp
+from homeassistant.util.network import is_host_valid, is_ipv6_address
 from yarl import URL
 
 TIMEOUT = aiohttp.ClientTimeout(total=10)
 
 # A payload must contain at least one of these, some meters only report counters
-MEASUREMENT_KEYS = frozenset(
-    {
-        "power",
-        "powerAvg",
-        "powerPhase1",
-        "powerPhase2",
-        "powerPhase3",
-        "energyCounterIn",
-        "energyCounterInT1",
-        "energyCounterInT2",
-        "energyCounterOut",
-    }
-)
+POWER_KEYS = {"power", "powerAvg", "powerPhase1", "powerPhase2", "powerPhase3"}
+ENERGY_KEYS = {
+    "energyCounterIn",
+    "energyCounterInT1",
+    "energyCounterInT2",
+    "energyCounterOut",
+}
+MEASUREMENT_KEYS = POWER_KEYS | ENERGY_KEYS
 NUMERIC_KEYS = MEASUREMENT_KEYS | {"agePower", "rssi"}
-TEXT_KEYS = frozenset({"serial", "firmwareVersion", "ssid"})
 
 
 class EcoTrackerError(Exception):
@@ -33,10 +28,28 @@ class EcoTrackerError(Exception):
 def normalize_host(value: str) -> str | None:
     """Return host[:port] from user input like an IP or a URL, None if invalid."""
     value = value.strip()
+    if any(char.isspace() for char in value):
+        return None
+    if is_ipv6_address(value):
+        return join_host(value)
+    if value.split("://", 1)[-1].split("/", 1)[0].endswith(":"):
+        return None
     try:
         url = URL(value if "://" in value else f"http://{value}")
-        return url.host_port_subcomponent if url.host else None
-    except (ValueError, UnicodeError):
+        if (
+            url.scheme != "http"
+            or url.user is not None
+            or url.password is not None
+            or not url.raw_host
+            or not is_host_valid(url.raw_host)
+            or not url.port
+            or url.path not in ("/", "/v1/json", "/v1/json/")
+            or url.query_string
+            or url.fragment
+        ):
+            return None
+        return url.host_port_subcomponent
+    except ValueError:
         return None
 
 
@@ -51,18 +64,29 @@ def split_host(host: str) -> tuple[str, int | None]:
     return url.host or host, url.explicit_port
 
 
+def clean_serial(value: Any) -> str | None:
+    """Normalize serials from the JSON and discovery responses."""
+    if type(value) is int:
+        return str(value)
+    if isinstance(value, str):
+        return value.strip() or None
+    return None
+
+
 def _clean(raw: dict[str, Any]) -> dict[str, Any]:
     """Keep the known fields that have a usable value."""
     data: dict[str, Any] = {}
     for key in NUMERIC_KEYS:
         value = raw.get(key)
         if (
-            isinstance(value, (int, float))
-            and not isinstance(value, bool)
+            type(value) in (int, float)
             and math.isfinite(value)
+            and (value >= 0 or key in POWER_KEYS or key == "rssi")
         ):
             data[key] = value
-    for key in TEXT_KEYS:
+    if serial := clean_serial(raw.get("serial")):
+        data["serial"] = serial
+    for key in ("firmwareVersion", "ssid"):
         if isinstance(value := raw.get(key), str) and value.strip():
             data[key] = value.strip()
     return data
@@ -85,10 +109,10 @@ class EcoTracker:
                 if response.status != 200:
                     raise EcoTrackerError(f"HTTP {response.status}")
                 raw = await response.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            if isinstance(raw, dict):
+                data = _clean(raw)
+                if not MEASUREMENT_KEYS.isdisjoint(data):
+                    return data
+        except (aiohttp.ClientError, TimeoutError, ValueError, OverflowError) as err:
             raise EcoTrackerError(str(err) or type(err).__name__) from err
-        if not isinstance(raw, dict) or MEASUREMENT_KEYS.isdisjoint(
-            data := _clean(raw)
-        ):
-            raise EcoTrackerError("Unexpected response from device")
-        return data
+        raise EcoTrackerError("Unexpected response from device")

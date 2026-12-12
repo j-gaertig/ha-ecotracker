@@ -15,14 +15,16 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import POWER_KEYS
 from .const import DOMAIN, STALE_POWER_MS
-from .coordinator import EcoTrackerConfigEntry, EcoTrackerCoordinator
+from .coordinator import EcoTrackerConfigEntry, EcoTrackerCoordinator, entry_serial
 
 PARALLEL_UPDATES = 0
 
@@ -49,18 +51,13 @@ def _energy(key: str, translation_key: str) -> SensorEntityDescription:
     )
 
 
-POWER_SENSORS: tuple[SensorEntityDescription, ...] = (
+# Keys are the field names of the /v1/json payload
+SENSORS: tuple[SensorEntityDescription, ...] = (
     _power("power"),
     _power("powerPhase1", "power_phase1"),
     _power("powerPhase2", "power_phase2"),
     _power("powerPhase3", "power_phase3"),
     _power("powerAvg", "power_avg"),
-)
-POWER_KEYS = frozenset(description.key for description in POWER_SENSORS)
-
-# Keys are the field names of the /v1/json payload
-SENSORS: tuple[SensorEntityDescription, ...] = (
-    *POWER_SENSORS,
     _energy("energyCounterIn", "energy_in"),
     _energy("energyCounterInT1", "energy_in_t1"),
     _energy("energyCounterInT2", "energy_in_t2"),
@@ -98,11 +95,6 @@ ADDRESS_SENSOR = SensorEntityDescription(
 )
 
 
-def _device_id(entry: EcoTrackerConfigEntry) -> str:
-    """Return the serial or MAC when known, else the entry is the identity."""
-    return entry.unique_id or entry.entry_id
-
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: EcoTrackerConfigEntry,
@@ -111,37 +103,65 @@ async def async_setup_entry(
     """Set up the sensors a device reports, and add more once they appear."""
     coordinator = entry.runtime_data
     registry = er.async_get(hass)
-    prefix = f"{_device_id(entry)}_"
+    device_id = entry.unique_id or entry.entry_id
+    mac = entry.data.get(CONF_MAC)
+    device_info = DeviceInfo(
+        identifiers={(DOMAIN, device_id)},
+        connections={(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
+        name=entry.title,
+        manufacturer="everHome",
+        model="EcoTracker",
+        serial_number=entry_serial(entry),
+        sw_version=coordinator.data.get("firmwareVersion"),
+        configuration_url=f"http://{coordinator.host}/v1/json",
+    )
+    prefix = f"{device_id}_"
     registered = {
         reg.unique_id.removeprefix(prefix): reg
         for reg in er.async_entries_for_config_entry(registry, entry.entry_id)
     }
-    added: set[str] = set()
+    pending = {d.key: d for d in SENSORS}
 
     @callback
-    def _async_add_new() -> None:
-        new = [
-            d
-            for d in SENSORS
-            if d.key not in added and (d.key in coordinator.data or d.key in registered)
-        ]
-        for description in new:
-            added.add(description.key)
-            reg = registered.get(description.key)
+    def _async_update_device() -> None:
+        """Update metadata learned after startup and add newly reported values."""
+        firmware = coordinator.data.get("firmwareVersion", device_info.sw_version)
+        serial = entry_serial(entry)
+        if firmware != device_info.sw_version or serial != device_info.serial_number:
+            device_info.sw_version = firmware
+            device_info.serial_number = serial
+            devices = dr.async_get(hass)
+            if device := devices.async_get_device_by_identifier(
+                (DOMAIN, device_id), entry.entry_id
+            ):
+                devices.async_update_device(
+                    device.id, serial_number=serial, sw_version=firmware
+                )
+
+        new = []
+        for key, description in list(pending.items()):
+            reg = registered.get(key)
+            if reg is None and key not in coordinator.data:
+                continue
             # Older versions disabled values a meter did not report at setup
             if (
                 reg is not None
                 and reg.disabled_by is er.RegistryEntryDisabler.INTEGRATION
                 and description.entity_registry_enabled_default
-                and description.key in coordinator.data
             ):
+                if key not in coordinator.data:
+                    continue
                 registry.async_update_entity(reg.entity_id, disabled_by=None)
+            new.append(EcoTrackerSensor(coordinator, description, device_info))
+            del pending[key]
         if new:
-            async_add_entities(EcoTrackerSensor(coordinator, d) for d in new)
+            async_add_entities(new)
 
-    async_add_entities([EcoTrackerAddressSensor(coordinator, ADDRESS_SENSOR)])
-    _async_add_new()
-    entry.async_on_unload(coordinator.async_add_listener(_async_add_new))
+    async_add_entities(
+        [EcoTrackerAddressSensor(coordinator, ADDRESS_SENSOR, device_info)]
+    )
+    _async_update_device()
+    entry.async_on_unload(coordinator.async_add_listener(_async_update_device))
 
 
 class EcoTrackerSensor(CoordinatorEntity[EcoTrackerCoordinator], SensorEntity):
@@ -150,39 +170,26 @@ class EcoTrackerSensor(CoordinatorEntity[EcoTrackerCoordinator], SensorEntity):
     _attr_has_entity_name = True
 
     def __init__(
-        self, coordinator: EcoTrackerCoordinator, description: SensorEntityDescription
+        self,
+        coordinator: EcoTrackerCoordinator,
+        description: SensorEntityDescription,
+        device_info: DeviceInfo,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
         self.entity_description = description
-        data = coordinator.data
         entry = coordinator.config_entry
-        device_id = _device_id(entry)
-        self._attr_unique_id = f"{device_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
-            manufacturer="everHome",
-            model="EcoTracker",
-            serial_number=data.get("serial") or None,
-            sw_version=data.get("firmwareVersion") or None,
-            configuration_url=f"http://{coordinator.host}/v1/json",
-        )
-        if mac := entry.data.get(CONF_MAC):
-            self._attr_device_info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
+        self._attr_unique_id = f"{entry.unique_id or entry.entry_id}_{description.key}"
+        self._attr_device_info = device_info
 
     @property
     def available(self) -> bool:
         """Return if the device reports this value and it is current."""
         data = self.coordinator.data
         key = self.entity_description.key
-        if not super().available or data.get(key) is None:
+        if not super().available or key not in data:
             return False
-        age = data.get("agePower")
-        return not (
-            key in POWER_KEYS
-            and isinstance(age, (int, float))
-            and age > STALE_POWER_MS
-        )
+        return key not in POWER_KEYS or data.get("agePower", 0) <= STALE_POWER_MS
 
     @property
     def native_value(self) -> StateType:
